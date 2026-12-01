@@ -722,7 +722,8 @@ async function downloadXlsx(b){
         const im = await shrinkImage(await run('api_image', ph.src), 1000);
         const s = Math.min(BOX_W / im.w, BOX_H / im.h), nw = Math.round(im.w * s), nh = Math.round(im.h * s);
         const id = wbk.addImage({ base64: im.data, extension:'jpeg' });
-        ws.addImage(id, { tl:{ col: (COLA - nw) / 2 / COLA, row: (r - 1) + (ROWS * RH - nh) / 2 / RH }, ext:{ width:nw, height:nh }, editAs:'oneCell' });
+        const ox = Math.round((COLA - nw) / 2), oy = Math.round((ROWS * RH - nh) / 2), EMU = 9525;
+        ws.addImage(id, { tl:{ nativeCol:0, nativeColOff: ox * EMU, nativeRow: (r - 1) + Math.floor(oy / RH), nativeRowOff: (oy % RH) * EMU }, ext:{ width:nw, height:nh }, editAs:'oneCell' });
       } catch(e){ a.value = '（写真を読み込めませんでした）'; }
       if (i % 3 === 2 && i < xl.rows.length - 1) ws.getRow(r + ROWS - 1).addPageBreak();
       r += ROWS;
