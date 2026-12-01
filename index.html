@@ -469,7 +469,7 @@ function viewBook(){
   const stars = S.data.photos.filter(x => x.star && en[x.itemKey]).length;
   const unstar = S.data.photos.filter(x => !x.star).length;
   const opt = viewBook.opt || (viewBook.opt = { from:'', to:'' });
-  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）']];
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）'],['board','ホワイトボードを付ける（写真の右下）']];
   return h('div', null,
     h('div', { class:'card' },
       h('div', { style:'font-size:15px' }, '★を付けた写真：', h('b', null, stars + '枚'), '（' + Math.ceil(stars / 3) + 'ページ）'),
@@ -483,7 +483,7 @@ function viewBook(){
       h('div', { class:'lbl' }, '説明欄に入れるもの（この物件の設定）'),
       h('div', { class:'muted' }, '工程名はいつも入ります。撮影者は入りません。'),
       fieldDefs.map(([k, label]) => h('label', { class:'check-line' },
-        h('input', { type:'checkbox', checked: f[k] !== false, onchange: async e => {
+        h('input', { type:'checkbox', checked: k === 'board' ? !!f[k] : f[k] !== false, onchange: async e => {
           f[k] = e.target.checked;
           try { await run('api_saveFields', S.pid, f); } catch(err){ toast(errMsg(err)); }
         } }), label))
@@ -538,6 +538,70 @@ async function preparePrints(){
     const r = await rotateIfPortrait(d);
     p.printId = await run('api_setPrint', p.id, r || 'L');
   }
+  if (proj().fields.board) await prepareBoards(en);
+}
+// ホワイトボードの中身（部位「なし」・空の内容は出さない）
+function boardRows(p){
+  const pr = proj();
+  const rows = [['工事名', pr.name], ['工種', pr.kousyu || ''], ['工程', p.itemName]];
+  if (p.bui && p.bui !== 'なし') rows.push(['部位', p.bui]);
+  if (p.naiyou) rows.push(['内容', p.naiyou]);
+  rows.push(['撮影日', jpDate(p.date)]);
+  return rows.filter(r => r[1]);
+}
+function jpDate(s){ const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? (Number(m[1]) + '年' + Number(m[2]) + '月' + Number(m[3]) + '日') : String(s || ''); }
+async function prepareBoards(en){
+  const list = S.data.photos.filter(p => p.star && en[p.itemKey]);
+  const todo = list.filter(p => p.boardKey !== JSON.stringify([p.printId, boardRows(p)]));
+  for (let i = 0; i < todo.length; i++){
+    busy('ホワイトボードを描いています… ' + (i+1) + ' / ' + todo.length);
+    const p = todo[i];
+    const key = JSON.stringify([p.printId, boardRows(p)]);
+    const base = (p.printId && p.printId !== 'L') ? p.printId : p.fileId;
+    const d = await run('api_image', base);
+    const out = await drawBoard(d, boardRows(p));
+    const r = await run('api_setBoard', p.id, out, key);
+    p.boardId = r.boardId; p.boardKey = r.boardKey;
+  }
+}
+// 写真の右下に、横幅の約3分の1のホワイトボードを描く
+function drawBoard(dataUrl, rows){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const W = img.naturalWidth, H = img.naturalHeight;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const k = W / 560;
+      const fs = Math.max(10, Math.round(8.5 * k)), padX = Math.round(3 * k), padY = Math.round(2 * k), lh = Math.round(fs * 1.3);
+      const bw = Math.round(W * 0.34), font = fs + 'px "Hiragino Sans","Noto Sans JP","Yu Gothic","Meiryo",sans-serif';
+      ctx.font = font;
+      const labW = Math.max(...rows.map(r => ctx.measureText(r[0]).width)) + padX * 2;
+      const valW = bw - labW - padX * 2;
+      const wrap = (t) => { const out = []; let line = '';
+        for (const ch of String(t)) { if (ctx.measureText(line + ch).width > valW && line) { out.push(line); line = ch; } else line += ch; }
+        if (line) out.push(line); return out.length ? out : ['']; };
+      const lines = rows.map(r => wrap(r[1]));
+      const rowH = lines.map(ls => ls.length * lh + padY * 2);
+      const bh = rowH.reduce((a, b) => a + b, 0);
+      const x = Math.round(W - W * 0.025 - bw), y = Math.round(H - H * 0.03 - bh);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, bw, bh);
+      ctx.strokeStyle = '#222222'; ctx.fillStyle = '#111111'; ctx.textBaseline = 'top';
+      let yy = y;
+      rows.forEach((r, i) => {
+        ctx.fillText(r[0], x + padX, yy + padY);
+        lines[i].forEach((ln, j) => ctx.fillText(ln, x + labW + padX, yy + padY + j * lh));
+        yy += rowH[i];
+        if (i < rows.length - 1) { ctx.lineWidth = Math.max(1, Math.round(k)); ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + bw, yy); ctx.stroke(); }
+      });
+      ctx.lineWidth = Math.max(1, Math.round(k)); ctx.beginPath(); ctx.moveTo(x + labW, y); ctx.lineTo(x + labW, y + bh); ctx.stroke();
+      ctx.lineWidth = Math.max(2, Math.round(1.5 * k)); ctx.strokeRect(x, y, bw, bh);
+      res(c.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = () => rej(new Error('写真を読み込めませんでした'));
+    img.src = dataUrl;
+  });
 }
 async function makeBook(){
   try { await preparePrints(); } catch(e){ busy(false); toast(errMsg(e)); return; }
@@ -588,7 +652,7 @@ async function editProject(id){
 }
 function viewEditor(){
   const d = S.draft;
-  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）']];
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）'],['board','ホワイトボードを付ける（写真の右下）']];
   const move = (i, k) => { const j = i + k; if (j < 0 || j >= d.items.length) return; [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; d._open = d.items[j].key; render(); };
   return h('div', null,
     h('div', { class:'card' },
@@ -630,7 +694,7 @@ function viewEditor(){
     h('div', { class:'card' },
       h('div', { class:'lbl' }, '写真帳の説明欄に入れるもの'),
       h('div', { class:'muted' }, '工程名はいつも入ります。'),
-      fieldDefs.map(([k, label]) => h('label', { class:'check-line' }, h('input', { type:'checkbox', checked: d.fields[k] !== false, onchange:e => d.fields[k] = e.target.checked }), label))),
+      fieldDefs.map(([k, label]) => h('label', { class:'check-line' }, h('input', { type:'checkbox', checked: k === 'board' ? !!d.fields[k] : d.fields[k] !== false, onchange:e => d.fields[k] = e.target.checked }), label))),
     h('div', { style:'display:grid;grid-template-columns:1fr 2fr;gap:8px' },
       h('button', { class:'btn big', onclick:() => { S.draft = null; render(); } }, 'やめる'),
       h('button', { class:'btn main big', onclick:saveProject }, '保存')),
