@@ -53,6 +53,9 @@ button{font-family:inherit}
 .ph{position:relative;aspect-ratio:4/3;background:#ddd;border-radius:6px;overflow:hidden;border:2px solid transparent}
 .ph.star{border-color:var(--star)}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph canvas.wbl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bigwrap{position:relative}
+.bigwrap canvas.wbl{position:absolute;pointer-events:none}
 .ph .st{position:absolute;top:3px;right:3px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:34px;padding:0}
 .ph.star .st{background:var(--star)}
 .chk{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
@@ -114,7 +117,7 @@ const store = {
 };
 const S = {
   me: store.get('kp_me'), init: null, pid: store.get('kp_prj'), data: null, tab: 'shoot',
-  shoot: { itemKey:'', mode:'', bui:'', buiNone:true, naiyou:[], date: today(), bikou:'', files:[], realBoard:false },
+  shoot: { itemKey:'', mode:'', bui:'', buiNone:true, naiyou:[], date: today(), bikou:'', files:[], wb:false },
   listItem: '', listStarOnly: false, draft: null, bookResult: null, imgCache: {}
 };
 
@@ -306,7 +309,7 @@ function viewShoot(){
       h('input', { type:'date', value:sh.date, onchange:e => sh.date = e.target.value }),
       h('div', { class:'lbl' }, '備考'),
       h('input', { type:'text', value:sh.bikou, placeholder:'自由に書けます', oninput:e => sh.bikou = e.target.value }),
-      h('label', { class:'check-line', style:'margin-top:6px' }, h('input', { type:'checkbox', checked:sh.realBoard, onchange:e => sh.realBoard = e.target.checked }), '現場でボード（黒板）を写した（アプリのボードを付けない）')
+      h('label', { class:'check-line', style:'margin-top:6px' }, h('input', { type:'checkbox', checked:sh.wb, onchange:e => sh.wb = e.target.checked }), 'ホワイトボードを付ける（写真の右下）')
     ),
     h('div', { class:'card' },
       fileInput,
@@ -339,7 +342,7 @@ async function upload(){
   if (!sh.files.length) { toast('写真を選んでください'); return; }
   if (!sh.buiNone && !sh.bui.trim()) { toast('部位を入れるか「なし」を選んでください'); return; }
   const meta = { projectId:S.pid, itemKey:it.key, mode:sh.mode, bui: sh.buiNone ? 'なし' : sh.bui.trim(),
-    naiyou: sh.naiyou.join('　'), date: sh.date || today(), bikou: sh.bikou.trim(), user: S.me, realBoard: sh.realBoard };
+    naiyou: sh.naiyou.join('　'), date: sh.date || today(), bikou: sh.bikou.trim(), user: S.me, wb: sh.wb };
   const files = sh.files.slice(); let ok = 0;
   for (let i = 0; i < files.length; i++){
     busy((i+1) + ' / ' + files.length + ' 枚目を送信中…');
@@ -347,7 +350,7 @@ async function upload(){
     catch(e){ busy(false); toast((i+1) + '枚目：' + errMsg(e)); sh.files = files.slice(i); render(); return; }
   }
   busy(false);
-  sh.files = []; sh.bikou = '';
+  sh.files = []; sh.bikou = ''; sh.wb = false;
   toast(ok + '枚登録しました。一覧で★を付けてください');
   render();
 }
@@ -378,6 +381,7 @@ function viewList(){
           h('span', null, '★' + stars + ' ／ ' + g.list.length + '枚')),
         h('div', { class:'grid' }, g.list.map(p => h('div', { class:'ph' + (p.star ? ' star' : '') },
           (() => { const im = thumb(p, 400); im.addEventListener('click', () => openDetail(p)); return im; })(),
+          p.wb ? boardLayer(boardRows(p), 560, 420) : null,
           h('button', { class:'st', 'aria-label':'提出に使う', onclick:() => toggleStar(p) }, p.star ? '★' : '☆')))));
     })
   );
@@ -388,11 +392,12 @@ async function toggleStar(p){
   catch(e){ p.star = !p.star; render(); toast(errMsg(e)); }
 }
 function openDetail(p){
-  const f = { itemKey:p.itemKey, bui: p.bui === 'なし' ? '' : p.bui, buiNone: !p.bui || p.bui === 'なし', naiyou:p.naiyou, date:p.date, bikou:p.bikou, realBoard: !!p.realBoard };
+  const f = { itemKey:p.itemKey, bui: p.bui === 'なし' ? '' : p.bui, buiNone: !p.bui || p.bui === 'なし', naiyou:p.naiyou, date:p.date, bikou:p.bikou, wb: !!p.wb };
   const draw = () => {
     const it = itemOf(f.itemKey);
+    const pv = Object.assign({}, p, { itemName: it ? it.name : p.itemName, bui: f.buiNone ? 'なし' : f.bui, naiyou: f.naiyou, date: f.date });
     openModal(
-      thumbBig(p),
+      thumbBig(p, f.wb ? boardRows(pv) : null),
       h('div', { class:'muted', style:'margin:8px 0' }, '撮影者：', p.user || '—', '　登録：', p.ts),
       h('div', { class:'lbl' }, '工程'),
       h('select', { onchange:e => { f.itemKey = e.target.value; draw(); } },
@@ -410,7 +415,7 @@ function openDetail(p){
       h('input', { type:'date', value:f.date, onchange:e => f.date = e.target.value }),
       h('div', { class:'lbl' }, '備考'),
       h('input', { type:'text', value:f.bikou, oninput:e => f.bikou = e.target.value }),
-      h('label', { class:'check-line' }, h('input', { type:'checkbox', checked:f.realBoard, onchange:e => f.realBoard = e.target.checked }), '現場でボード（黒板）を写した（アプリのボードを付けない）'),
+      h('label', { class:'check-line' }, h('input', { type:'checkbox', checked:f.wb, onchange:e => { f.wb = e.target.checked; draw(); } }), 'ホワイトボードを付ける（写真の右下）'),
       h('div', { style:'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px' },
         h('button', { class:'btn', onclick:() => { closeModal(); toggleStar(p); } }, p.star ? '★を外す' : '★を付ける'),
         h('button', { class:'btn main', onclick:save }, '保存'),
@@ -422,7 +427,7 @@ function openDetail(p){
     if (!f.buiNone && !f.bui.trim()) { toast('部位を入れるか「なし」を選んでください'); return; }
     busy('保存中…');
     try {
-      const r = await run('api_updatePhoto', p.id, { itemKey:f.itemKey, bui: f.buiNone ? 'なし' : f.bui.trim(), naiyou:f.naiyou, date:f.date, bikou:f.bikou, realBoard:f.realBoard });
+      const r = await run('api_updatePhoto', p.id, { itemKey:f.itemKey, bui: f.buiNone ? 'なし' : f.bui.trim(), naiyou:f.naiyou, date:f.date, bikou:f.bikou, wb:f.wb });
       Object.assign(p, r); closeModal(); toast('保存しました');
     } catch(e){ toast(errMsg(e)); }
     busy(false); render();
@@ -436,7 +441,24 @@ function openDetail(p){
   };
   draw();
 }
-function thumbBig(p){ const im = thumb(p, 1200); im.className = 'big'; return im; }
+function thumbBig(p, rows){
+  const im = thumb(p, 1200); im.className = 'big';
+  if (!rows) return im;
+  const wrap = h('div', { class:'bigwrap' }, im);
+  // 表示されている写真の範囲（object-fit:contain）にボードを重ねる
+  const place = () => {
+    const nw = im.naturalWidth, nh = im.naturalHeight, ew = im.clientWidth, eh = im.clientHeight;
+    if (!nw || !nh || !ew || !eh) return;
+    const s = Math.min(ew / nw, eh / nh), w = nw * s, hh = nh * s;
+    const old = wrap.querySelector('canvas.wbl'); if (old) old.remove();
+    const cv = boardLayer(rows, nw, nh);
+    Object.assign(cv.style, { left: (im.offsetLeft + (ew - w) / 2) + 'px', top: (im.offsetTop + (eh - hh) / 2) + 'px', width: w + 'px', height: hh + 'px' });
+    wrap.appendChild(cv);
+  };
+  im.addEventListener('load', () => requestAnimationFrame(place));
+  if (im.complete) requestAnimationFrame(place);
+  return wrap;
+}
 
 /* ---------- チェック表 ---------- */
 function viewCheck(){
@@ -471,7 +493,7 @@ function viewBook(){
   const stars = S.data.photos.filter(x => x.star && en[x.itemKey]).length;
   const unstar = S.data.photos.filter(x => !x.star).length;
   const opt = viewBook.opt || (viewBook.opt = { from:'', to:'' });
-  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）'],['board','ホワイトボードを付ける（写真の右下）']];
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）']];
   return h('div', null,
     h('div', { class:'card' },
       h('div', { style:'font-size:15px' }, '★を付けた写真：', h('b', null, stars + '枚'), '（' + Math.ceil(stars / 3) + 'ページ）'),
@@ -485,7 +507,7 @@ function viewBook(){
       h('div', { class:'lbl' }, '説明欄に入れるもの（この物件の設定）'),
       h('div', { class:'muted' }, '工程名はいつも入ります。撮影者は入りません。'),
       fieldDefs.map(([k, label]) => h('label', { class:'check-line' },
-        h('input', { type:'checkbox', checked: k === 'board' ? !!f[k] : f[k] !== false, onchange: async e => {
+        h('input', { type:'checkbox', checked: f[k] !== false, onchange: async e => {
           f[k] = e.target.checked;
           try { await run('api_saveFields', S.pid, f); } catch(err){ toast(errMsg(err)); }
         } }), label))
@@ -494,11 +516,9 @@ function viewBook(){
     S.bookResult ? h('div', { class:'card', style:'margin-top:12px' },
       h('div', null, 'できました：', S.bookResult.count + '枚・' + S.bookResult.pages + 'ページ'),
       h('a', { class:'link', href:S.bookResult.pdfDl, download:'', target:'_blank', rel:'noopener' }, '⬇ PDFをダウンロード'),
-      S.bookResult.xlsxDl ? h('a', { class:'link', href:S.bookResult.xlsxDl, download:'', target:'_blank', rel:'noopener', style:'background:#e5f3e8;color:var(--ok)' }, '⬇ エクセルをダウンロード')
-        : h('div', { class:'muted', style:'margin-top:8px' }, 'エクセルは作れませんでした：', S.bookResult.xlsxError || ''),
+      S.bookResult.xl ? h('a', { class:'link', href:'#', style:'background:#e5f3e8;color:var(--ok)', onclick:e => { e.preventDefault(); downloadXlsx(S.bookResult); } }, '⬇ エクセルをダウンロード') : null,
       h('a', { class:'link', href:S.bookResult.pdfUrl, target:'_blank', rel:'noopener', style:'background:#f0f1f3;color:var(--text)' }, 'PDFを開いて見る'),
-      h('a', { class:'link', href:S.bookResult.docUrl, target:'_blank', rel:'noopener', style:'background:#f0f1f3;color:var(--text)' }, '文字を直す（Googleドキュメント）'),
-      h('div', { class:'muted', style:'margin-top:8px' }, 'ダウンロードしたファイルは、パソコンなら「ダウンロード」フォルダに入ります。PDFとエクセルはGoogleドライブの物件フォルダ →「写真帳」にも残ります。ドキュメントで直したあとは、ドキュメントの「ファイル → ダウンロード → PDF」で保存し直してください。')) : null,
+      h('div', { class:'muted', style:'margin-top:8px' }, 'ダウンロードしたファイルは、パソコンなら「ダウンロード」フォルダに入ります。Googleドライブ（物件フォルダ →「写真帳」）に残るのはPDFだけです。エクセルがあとで要るときは、もう一度「写真帳を作る」を押してください。')) : null,
     h('div', { class:'card', style:'margin-top:12px' },
       h('div', { class:'lbl' }, '容量の節約'),
       h('div', { class:'muted', style:'margin-bottom:10px' }, '★を付けていない写真（撮影ミスなど）を、この物件の分だけまとめてGoogleドライブのゴミ箱に入れます。ゴミ箱から30日間は戻せます。写真帳ができてから使ってください。'),
@@ -540,7 +560,7 @@ async function preparePrints(){
     const r = await rotateIfPortrait(d);
     p.printId = await run('api_setPrint', p.id, r || 'L');
   }
-  if (proj().fields.board) await prepareBoards(en);
+  await prepareBoards(en);
 }
 // ホワイトボードの中身（部位「なし」・空の内容は出さない）
 function boardRows(p){
@@ -555,7 +575,7 @@ function jpDate(s){ const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
 function dotDate(s){ const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? (Number(m[1]) + '.' + Number(m[2]) + '.' + Number(m[3])) : String(s || ''); }
 const BOARD_VER = 'v2';
 async function prepareBoards(en){
-  const list = S.data.photos.filter(p => p.star && en[p.itemKey] && !p.realBoard);
+  const list = S.data.photos.filter(p => p.star && en[p.itemKey] && p.wb);
   const todo = list.filter(p => p.boardKey !== JSON.stringify([BOARD_VER, p.printId, boardRows(p)]));
   for (let i = 0; i < todo.length; i++){
     busy('ホワイトボードを描いています… ' + (i+1) + ' / ' + todo.length);
@@ -569,6 +589,55 @@ async function prepareBoards(en){
   }
 }
 // 写真の右下に、横幅の約45%のホワイトボード（アルミ枠・トレー付き）を描く
+function paintBoard(ctx, W, H, rows){
+  const k = W / 560;
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); };
+  const fs = Math.max(12, Math.round(10.5 * k)), cellX = Math.round(4 * k), cellY = Math.round(2 * k), lh = Math.round(fs * 1.3);
+  const frameW = Math.round(W * 0.45), fp = Math.round(4 * k), fpb = Math.round(7 * k), bp = Math.round(4 * k);
+  const boardW = frameW - fp * 2, tableW = boardW - bp * 2;
+  ctx.font = fs + 'px "Hiragino Sans","Noto Sans JP","Yu Gothic","Meiryo",sans-serif';
+  const labW = Math.max(...rows.map(r => ctx.measureText(r[0]).width)) + cellX * 2;
+  const valW = tableW - labW - cellX * 2;
+  const wrap = (t) => { const out = []; let line = '';
+    for (const ch of String(t)) { if (ctx.measureText(line + ch).width > valW && line) { out.push(line); line = ch; } else line += ch; }
+    if (line) out.push(line); return out.length ? out : ['']; };
+  const lines = rows.map(r => wrap(r[1]));
+  const rowH = lines.map(ls => ls.length * lh + cellY * 2);
+  const tableH = rowH.reduce((a, b) => a + b, 0);
+  const boardH = tableH + Math.round(3 * k) * 2;
+  const frameH = boardH + fp + fpb;
+  const fx = Math.round(W - W * 0.025 - frameW), fy = Math.round(H - H * 0.03 - frameH);
+  // アルミ枠
+  rr(fx, fy, frameW, frameH, Math.round(4 * k)); ctx.fillStyle = '#b9bec3'; ctx.fill();
+  ctx.lineWidth = Math.max(1, Math.round(k)); ctx.strokeStyle = '#6b7177'; ctx.stroke();
+  // 白い板
+  const bx = fx + fp, by = fy + fp;
+  rr(bx, by, boardW, boardH, Math.round(2 * k)); ctx.fillStyle = '#fbfcfc'; ctx.fill();
+  ctx.strokeStyle = '#8c9297'; ctx.stroke();
+  // トレー
+  ctx.fillStyle = '#8c9297';
+  rr(fx + frameW * 0.08, fy + frameH - Math.round(2 * k) - Math.round(3 * k), frameW * 0.84, Math.round(3 * k), Math.round(1.5 * k)); ctx.fill();
+  // 表（マーカーの紺色）
+  const tx = bx + bp, ty = by + Math.round(3 * k);
+  ctx.fillStyle = '#1b2a4a'; ctx.strokeStyle = '#2c3e66'; ctx.textBaseline = 'top';
+  ctx.lineWidth = Math.max(1, Math.round(0.8 * k));
+  let yy = ty;
+  rows.forEach((r, i) => {
+    ctx.fillText(r[0], tx + cellX, yy + cellY);
+    lines[i].forEach((ln, j) => ctx.fillText(ln, tx + labW + cellX, yy + cellY + j * lh));
+    yy += rowH[i];
+    if (i < rows.length - 1) { ctx.beginPath(); ctx.moveTo(tx, yy); ctx.lineTo(tx + tableW, yy); ctx.stroke(); }
+  });
+  ctx.beginPath(); ctx.moveTo(tx + labW, ty); ctx.lineTo(tx + labW, ty + tableH); ctx.stroke();
+}
+// 一覧・拡大表示用：ボードだけを描いた透明の重ね板
+function boardLayer(rows, W, H){
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.className = 'wbl';
+  paintBoard(c.getContext('2d'), W, H, rows);
+  return c;
+}
 function drawBoard(dataUrl, rows){
   return new Promise((res, rej) => {
     const img = new Image();
@@ -577,56 +646,99 @@ function drawBoard(dataUrl, rows){
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0);
-      const k = W / 560;
-      const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); };
-      const fs = Math.max(12, Math.round(10.5 * k)), cellX = Math.round(4 * k), cellY = Math.round(2 * k), lh = Math.round(fs * 1.3);
-      const frameW = Math.round(W * 0.45), fp = Math.round(4 * k), fpb = Math.round(7 * k), bp = Math.round(4 * k);
-      const boardW = frameW - fp * 2, tableW = boardW - bp * 2;
-      ctx.font = fs + 'px "Hiragino Sans","Noto Sans JP","Yu Gothic","Meiryo",sans-serif';
-      const labW = Math.max(...rows.map(r => ctx.measureText(r[0]).width)) + cellX * 2;
-      const valW = tableW - labW - cellX * 2;
-      const wrap = (t) => { const out = []; let line = '';
-        for (const ch of String(t)) { if (ctx.measureText(line + ch).width > valW && line) { out.push(line); line = ch; } else line += ch; }
-        if (line) out.push(line); return out.length ? out : ['']; };
-      const lines = rows.map(r => wrap(r[1]));
-      const rowH = lines.map(ls => ls.length * lh + cellY * 2);
-      const tableH = rowH.reduce((a, b) => a + b, 0);
-      const boardH = tableH + Math.round(3 * k) * 2;
-      const frameH = boardH + fp + fpb;
-      const fx = Math.round(W - W * 0.025 - frameW), fy = Math.round(H - H * 0.03 - frameH);
-      // アルミ枠
-      rr(fx, fy, frameW, frameH, Math.round(4 * k)); ctx.fillStyle = '#b9bec3'; ctx.fill();
-      ctx.lineWidth = Math.max(1, Math.round(k)); ctx.strokeStyle = '#6b7177'; ctx.stroke();
-      // 白い板
-      const bx = fx + fp, by = fy + fp;
-      rr(bx, by, boardW, boardH, Math.round(2 * k)); ctx.fillStyle = '#fbfcfc'; ctx.fill();
-      ctx.strokeStyle = '#8c9297'; ctx.stroke();
-      // トレー
-      ctx.fillStyle = '#8c9297';
-      rr(fx + frameW * 0.08, fy + frameH - Math.round(2 * k) - Math.round(3 * k), frameW * 0.84, Math.round(3 * k), Math.round(1.5 * k)); ctx.fill();
-      // 表（マーカーの紺色）
-      const tx = bx + bp, ty = by + Math.round(3 * k);
-      ctx.fillStyle = '#1b2a4a'; ctx.strokeStyle = '#2c3e66'; ctx.textBaseline = 'top';
-      ctx.lineWidth = Math.max(1, Math.round(0.8 * k));
-      let yy = ty;
-      rows.forEach((r, i) => {
-        ctx.fillText(r[0], tx + cellX, yy + cellY);
-        lines[i].forEach((ln, j) => ctx.fillText(ln, tx + labW + cellX, yy + cellY + j * lh));
-        yy += rowH[i];
-        if (i < rows.length - 1) { ctx.beginPath(); ctx.moveTo(tx, yy); ctx.lineTo(tx + tableW, yy); ctx.stroke(); }
-      });
-      ctx.beginPath(); ctx.moveTo(tx + labW, ty); ctx.lineTo(tx + labW, ty + tableH); ctx.stroke();
+      paintBoard(ctx, W, H, rows);
       res(c.toDataURL('image/jpeg', 0.88));
     };
     img.onerror = () => rej(new Error('写真を読み込めませんでした'));
     img.src = dataUrl;
   });
 }
+// エクセル版の写真帳（この画面の中で作って、そのままダウンロード。ドライブには作らない）
+let excelJsP = null;
+function loadExcelJS(){
+  if (window.ExcelJS) return Promise.resolve();
+  return excelJsP || (excelJsP = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    sc.onload = () => res(); sc.onerror = () => { excelJsP = null; rej(new Error('エクセルの部品を読み込めませんでした。電波を確認してください')); };
+    document.head.appendChild(sc);
+  }));
+}
+function shrinkImage(dataUrl, maxW){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, maxW / img.naturalWidth), w = Math.round(img.naturalWidth * s), hh = Math.round(img.naturalHeight * s);
+      const c = document.createElement('canvas'); c.width = w; c.height = hh;
+      c.getContext('2d').drawImage(img, 0, 0, w, hh);
+      res({ data: c.toDataURL('image/jpeg', 0.85), w, h: hh });
+    };
+    img.onerror = () => rej(new Error('写真を読み込めませんでした'));
+    img.src = dataUrl;
+  });
+}
+async function downloadXlsx(b){
+  try {
+    busy('エクセルを作成中…');
+    await loadExcelJS();
+    const xl = b.xl, wbk = new ExcelJS.Workbook();
+    const ws = wbk.addWorksheet('写真帳', { views:[{ showGridLines:false }],
+      pageSetup:{ paperSize:9, orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0,
+        margins:{ left:0.4, right:0.4, top:0.4, bottom:0.4, header:0.2, footer:0.2 }, horizontalCentered:true } });
+    const COLA = 470, COLB = 262, ROWS = 9, RH = 36, BOX_W = COLA - 14, BOX_H = ROWS * RH - 14;
+    const pt = px => px * 0.75;
+    ws.getColumn(1).width = (COLA - 5) / 7; ws.getColumn(2).width = (COLB - 5) / 7;
+    const font = { name:'Meiryo', size:10 }, line = { style:'thin', color:{ argb:'FF333333' } }, dot = { style:'dotted', color:{ argb:'FF999999' } };
+    ws.mergeCells(1, 1, 1, 2);
+    Object.assign(ws.getCell(1, 1), { value:'工事写真台帳', font:{ name:'Meiryo', size:14, bold:true }, alignment:{ horizontal:'center', vertical:'middle' } });
+    ws.getRow(1).height = pt(32);
+    ws.mergeCells(2, 1, 2, 2);
+    Object.assign(ws.getCell(2, 1), { value:xl.sub, font:{ name:'Meiryo', size:9 }, alignment:{ vertical:'middle' } });
+    ws.getRow(2).height = pt(24);
+    let r = 3;
+    for (let i = 0; i < xl.rows.length; i++){
+      busy('エクセルを作成中… ' + (i+1) + ' / ' + xl.rows.length);
+      const ph = xl.rows[i];
+      for (let k = 0; k < ROWS; k++){
+        ws.getRow(r + k).height = pt(RH);
+        const c = ws.getCell(r + k, 2);
+        c.font = font; c.alignment = { vertical:'middle', wrapText:true };
+        c.border = { right:line, top: k === 0 ? line : undefined, bottom: k === ROWS - 1 ? line : undefined };
+      }
+      const a = ws.getCell(r, 1);
+      a.border = { top:line, left:line, bottom:line }; a.alignment = { horizontal:'center', vertical:'middle' }; a.font = font;
+      ws.mergeCells(r, 1, r + ROWS - 1, 1);
+      ph.lines.forEach((ln, k) => {
+        ws.getCell(r + k, 2).value = { richText:[{ text: ln[0] + '：', font:{ name:'Meiryo', size:10, bold:true } }, { text: ln[1] || '', font }] };
+      });
+      if (xl.bikou){
+        let k = ph.lines.length;
+        if (ph.bikou) ws.getCell(r + k, 2).value = ph.bikou;
+        for (let n = 0; n < 4 && k < ROWS - 1; n++, k++){
+          const c = ws.getCell(r + k, 2); c.border = Object.assign({}, c.border, { bottom:dot });
+        }
+      }
+      try {
+        const im = await shrinkImage(await run('api_image', ph.src), 1000);
+        const s = Math.min(BOX_W / im.w, BOX_H / im.h), nw = Math.round(im.w * s), nh = Math.round(im.h * s);
+        const id = wbk.addImage({ base64: im.data, extension:'jpeg' });
+        ws.addImage(id, { tl:{ col: (COLA - nw) / 2 / COLA, row: (r - 1) + (ROWS * RH - nh) / 2 / RH }, ext:{ width:nw, height:nh }, editAs:'oneCell' });
+      } catch(e){ a.value = '（写真を読み込めませんでした）'; }
+      if (i % 3 === 2 && i < xl.rows.length - 1) ws.getRow(r + ROWS - 1).addPageBreak();
+      r += ROWS;
+    }
+    const buf = await wbk.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const lk = document.createElement('a'); lk.href = url; lk.download = b.name + '.xlsx';
+    document.body.appendChild(lk); lk.click(); lk.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('エクセルをダウンロードしました');
+  } catch(e){ toast(errMsg(e)); }
+  busy(false);
+}
 async function makeBook(){
   try { await preparePrints(); } catch(e){ busy(false); toast(errMsg(e)); return; }
-  busy('写真帳（PDF・エクセル）を作成中…（枚数が多いと1〜3分かかります）');
+  busy('写真帳を作成中…（枚数が多いと1〜3分かかります）');
   try { S.bookResult = await run('api_makeBook', S.pid, viewBook.opt || {}); toast('写真帳ができました'); }
   catch(e){ toast(errMsg(e)); }
   busy(false); render();
@@ -635,17 +747,23 @@ async function makeBook(){
 /* ---------- 設定 ---------- */
 function viewSettings(){
   const ps = S.init.projects; let newName = '';
+  const act = ps.filter(p => p.status !== '完了'), done = ps.filter(p => p.status === '完了');
+  const prjRow = p => h('div', { class:'row', style:'padding:8px 0;border-bottom:1px solid var(--line)' },
+    h('div', { style:'flex:1' }, p.name),
+    h('button', { class:'btn sm', onclick:() => editProject(p.id) }, '編集'));
   const members = S.init.members.slice();
   return h('div', null,
     h('div', { class:'card' },
       h('div', { class:'lbl' }, '自分の名前'),
       h('div', { class:'row' }, h('div', { style:'flex:1' }, S.me || '未設定'), h('button', { class:'btn sm', onclick:askName }, '変える'))),
     h('div', { class:'card' },
-      h('div', { class:'lbl' }, '物件'),
-      ps.map(p => h('div', { class:'row', style:'padding:8px 0;border-bottom:1px solid var(--line)' },
-        h('div', { style:'flex:1' }, p.name, p.status === '完了' ? h('span', { class:'muted' }, '（完了）') : null),
-        h('button', { class:'btn sm', onclick:() => editProject(p.id) }, '編集'))),
+      h('div', { class:'lbl' }, '物件（進行中）'),
+      act.length ? act.map(prjRow) : h('div', { class:'muted' }, '進行中の物件はありません'),
       h('button', { class:'btn main big', style:'margin-top:12px', onclick:newProject }, '＋ 新しい物件')),
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '物件（完了）'),
+      done.length ? done.map(prjRow) : h('div', { class:'muted' }, '完了した物件はありません'),
+      h('div', { class:'muted', style:'margin-top:8px' }, '「編集」→「状態」で進行中・完了を切り替えられます。完了にしても写真は消えません。')),
     h('div', { class:'card' },
       h('div', { class:'lbl' }, 'メンバー（撮影者の名前）'),
       h('div', { class:'chips' }, members.map(m => h('span', { class:'chip' }, m, ' ',
@@ -673,7 +791,7 @@ async function editProject(id){
 }
 function viewEditor(){
   const d = S.draft;
-  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）'],['board','ホワイトボードを付ける（写真の右下）']];
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）']];
   const move = (i, k) => { const j = i + k; if (j < 0 || j >= d.items.length) return; [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; d._open = d.items[j].key; render(); };
   return h('div', null,
     h('div', { class:'card' },
@@ -715,7 +833,7 @@ function viewEditor(){
     h('div', { class:'card' },
       h('div', { class:'lbl' }, '写真帳の説明欄に入れるもの'),
       h('div', { class:'muted' }, '工程名はいつも入ります。'),
-      fieldDefs.map(([k, label]) => h('label', { class:'check-line' }, h('input', { type:'checkbox', checked: k === 'board' ? !!d.fields[k] : d.fields[k] !== false, onchange:e => d.fields[k] = e.target.checked }), label))),
+      fieldDefs.map(([k, label]) => h('label', { class:'check-line' }, h('input', { type:'checkbox', checked: d.fields[k] !== false, onchange:e => d.fields[k] = e.target.checked }), label))),
     h('div', { style:'display:grid;grid-template-columns:1fr 2fr;gap:8px' },
       h('button', { class:'btn big', onclick:() => { S.draft = null; render(); } }, 'やめる'),
       h('button', { class:'btn main big', onclick:saveProject }, '保存')),
