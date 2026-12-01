@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>工程写真アプリ</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="工程写真">
+<meta name="theme-color" content="#1f5fae">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--line:#dcdfe4;--text:#1d2129;--sub:#5f6672;--accent:#1f5fae;--accent-bg:#e7f0fb;--ok:#2b7a3d;--ok-bg:#e5f3e8;--warn:#9a6200;--warn-bg:#fdf1dc;--danger:#b3261e;--star:#e0a100}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;gap:8px;align-items:center}
+header select{flex:1;min-width:0;font-size:15px;font-weight:600}
+header .me{font-size:13px;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:16px;padding:6px 10px;background:#fff}
+main{padding:12px 12px 96px;max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:13px;color:var(--sub)}
+nav button b{display:block;font-size:19px;line-height:1.2}
+nav button.on{color:var(--accent);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.lbl{font-size:13px;color:var(--sub);margin:12px 0 6px;font-weight:600}
+.lbl:first-child{margin-top:0}
+select,input[type=text],input[type=date],textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font-family:inherit}
+textarea{min-height:70px}
+button{font-family:inherit}
+.btn{display:inline-block;white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 14px;font-size:15px;color:var(--text)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.big{width:100%;padding:14px;font-size:17px}
+.btn.danger{color:var(--danger);border-color:#e8b4b0}
+.btn.sm{padding:6px 10px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:18px;padding:8px 14px;font-size:15px}
+.chip.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:700}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:11px 0;font-size:16px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:#fff;font-weight:700}
+.hint{background:var(--warn-bg);color:#5c3d00;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6;margin-top:10px}
+.notes{font-size:13px;color:var(--sub);line-height:1.7;padding-left:18px;margin:0}
+.muted{color:var(--sub);font-size:13px}
+.previews{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.previews div{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:#ddd}
+.previews img{width:100%;height:100%;object-fit:cover}
+.previews button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:24px;height:24px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:24px;padding:0}
+.grp{margin-bottom:16px}
+.grp h3{font-size:15px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+.grp h3 span{font-weight:400;color:var(--sub);font-size:13px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ph{position:relative;aspect-ratio:4/3;background:#ddd;border-radius:6px;overflow:hidden;border:2px solid transparent}
+.ph.star{border-color:var(--star)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .st{position:absolute;top:3px;right:3px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:34px;padding:0}
+.ph.star .st{background:var(--star)}
+.chk{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.chk:last-child{border-bottom:0}
+.mark{flex:0 0 40px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.mark.ok{background:var(--ok-bg);color:var(--ok);font-size:18px}
+.mark.part{background:var(--warn-bg);color:var(--warn)}
+.mark.none{background:#eef0f3;color:#9aa0a8}
+.chk .nm{flex:1;min-width:0}
+.chk .nm div{font-size:15px}
+.chk .nm small{color:var(--sub);font-size:12px}
+.sum{display:flex;gap:8px;margin-bottom:12px}
+.sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.sum b{display:block;font-size:22px}
+.sum span{font-size:12px;color:var(--sub)}
+details.it{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fff}
+details.it summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px}
+details.it summary::-webkit-details-marker{display:none}
+details.it summary input{width:22px;height:22px}
+details.it .body{padding:0 10px 12px}
+details.it.off summary .n{color:#a0a6ad;text-decoration:line-through}
+.check-line{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:15px}
+.check-line input{width:22px;height:22px}
+#modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+#modal.show{display:flex}
+#modal .sheet{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#modal .big{width:100%;border-radius:8px;background:#ddd;min-height:180px;object-fit:contain;max-height:55vh}
+#busy{position:fixed;inset:0;z-index:30;background:rgba(255,255,255,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:15px}
+#busy.show{display:flex}
+.spin{width:36px;height:36px;border:4px solid var(--accent-bg);border-top-color:var(--accent);border-radius:50%;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:40;background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none;max-width:90%}
+#toast.show{display:block}
+a.link{display:block;text-align:center;margin-top:8px;padding:12px;border-radius:8px;background:var(--accent-bg);color:var(--accent);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <select id="prj" aria-label="物件"></select>
+  <button class="me" id="meBtn"></button>
+</header>
+<main id="main"><div class="muted" style="text-align:center;padding:40px 0">読み込み中…</div></main>
+<nav id="nav">
+  <button data-t="shoot"><b>📷</b>撮影</button>
+  <button data-t="list"><b>🖼</b>一覧</button>
+  <button data-t="check"><b>✓</b>チェック表</button>
+  <button data-t="book"><b>📄</b>写真帳</button>
+  <button data-t="set"><b>⚙</b>設定</button>
+</nav>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="busy"><div class="spin"></div><div id="busyTxt"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ---------- 共通 ---------- */
+const store = {
+  get(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+const S = {
+  me: store.get('kp_me'), init: null, pid: store.get('kp_prj'), data: null, tab: 'shoot',
+  shoot: { itemKey:'', mode:'', bui:'', buiNone:true, naiyou:[], date: today(), bikou:'', files:[] },
+  listItem: '', listStarOnly: false, draft: null, bookResult: null, imgCache: {}
+};
+
+function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const API_URL = 'https://script.google.com/macros/s/AKfycbyw7uz4FfpfJA-9q88x9G4X3gzkpHmrr4RoAH-40rlvNbp7oBuPZ1OsPUrXONqtkd6cJA/exec';
+async function run(fn, ...args){
+  let r;
+  try {
+    r = await fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, credentials:'omit', redirect:'follow' });
+  } catch(e){ throw new Error('通信できませんでした。電波のよい所でもう一度ためしてください'); }
+  let j;
+  try { j = await r.json(); } catch(e){ throw new Error('サーバーの返事を読めませんでした'); }
+  if (!j.ok) throw new Error(j.error || 'エラーが起きました');
+  return j.result;
+}
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})){
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (['value','checked','selected','disabled','open'].includes(k)) e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat(9).forEach(c => { if (c == null || c === false) return; e.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c))); });
+  return e;
+}
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast.tm); toast.tm=setTimeout(()=>t.classList.remove('show'), 2800); }
+function errMsg(e){ return (e && e.message) ? e.message.replace(/^Error:\s*/,'') : String(e); }
+function busy(txt){ document.getElementById('busyTxt').textContent = txt || ''; document.getElementById('busy').classList.toggle('show', txt !== false); }
+function openModal(...kids){ const s=document.getElementById('sheet'); s.replaceChildren(...kids.flat(9).filter(k => k != null && k !== false)); document.getElementById('modal').classList.add('show'); s.scrollTop=0; }
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal' && S.me) closeModal(); });
+
+function proj(){ return S.data && S.data.project; }
+function items(){ return proj() ? proj().items.filter(i => i.enabled !== false) : []; }
+function itemOf(key){ return proj() ? proj().items.find(i => i.key === key) : null; }
+function modesOf(it){
+  const m = (it && it.mode) || '';
+  if (m.indexOf('全体') >= 0 && m.indexOf('アップ') >= 0) return ['全体','アップ'];
+  if (m.indexOf('全体') >= 0) return ['全体'];
+  if (m.indexOf('アップ') >= 0) return ['アップ'];
+  return [];
+}
+function status(it){
+  const ps = S.data.photos.filter(p => p.itemKey === it.key);
+  const st = ps.filter(p => p.star);
+  return { total: ps.length, stars: st.length, done: st.length > 0 };
+}
+function usedBui(){ return [...new Set(S.data.photos.map(p => p.bui).filter(b => b && b !== 'なし'))].sort(); }
+function thumb(ph, size){
+  const img = h('img', { alt:'', loading:'lazy' });
+  if (S.imgCache[ph.fileId]) { img.src = S.imgCache[ph.fileId]; return img; }
+  img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(ph.fileId) + '&sz=w' + size;
+  img.onerror = () => { img.onerror = null; run('api_image', ph.fileId).then(d => { S.imgCache[ph.fileId] = d; img.src = d; }).catch(()=>{}); };
+  return img;
+}
+function compress(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 1600; let w = img.naturalWidth, hh = img.naturalHeight;
+      const s = Math.min(1, max / Math.max(w, hh)); w = Math.round(w*s); hh = Math.round(hh*s);
+      const c = document.createElement('canvas'); c.width = w; c.height = hh;
+      c.getContext('2d').drawImage(img, 0, 0, w, hh);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('画像を読み込めませんでした')); };
+    img.src = url;
+  });
+}
+
+/* ---------- 起動 ---------- */
+async function boot(){
+  try {
+    S.init = await run('api_init');
+  } catch(e){
+    document.getElementById('main').replaceChildren(h('div',{class:'card'}, '読み込めませんでした：', errMsg(e)));
+    return;
+  }
+  renderHeader();
+  if (!S.me) askName();
+  const ps = S.init.projects;
+  if (!ps.some(p => p.id === S.pid)) S.pid = (ps.find(p => p.status !== '完了') || ps[0] || {}).id || '';
+  if (S.pid) await loadProject(S.pid); else { S.tab = 'set'; render(); }
+}
+async function loadProject(id){
+  busy('物件を読み込み中…');
+  try {
+    S.data = await run('api_project', id);
+    S.pid = id; store.set('kp_prj', id);
+    const first = items()[0];
+    if (!itemOf(S.shoot.itemKey) || !itemOf(S.shoot.itemKey).enabled) selectItem(first ? first.key : '');
+    S.bookResult = null;
+  } catch(e){ toast(errMsg(e)); S.data = null; }
+  busy(false); renderHeader(); render();
+}
+function renderHeader(){
+  const sel = document.getElementById('prj');
+  const ps = S.init ? S.init.projects : [];
+  const act = ps.filter(p => p.status !== '完了'), done = ps.filter(p => p.status === '完了');
+  sel.replaceChildren(...[
+    !ps.length ? h('option', { value:'' }, '物件がありません') : null,
+    ...act.map(p => h('option', { value:p.id, selected: p.id === S.pid }, p.name)),
+    done.length ? h('optgroup', { label:'完了した物件' }, done.map(p => h('option', { value:p.id, selected: p.id === S.pid }, p.name))) : null
+  ].filter(Boolean));
+  document.getElementById('meBtn').textContent = S.me ? '👤 ' + S.me : '👤 名前';
+}
+document.getElementById('prj').addEventListener('change', e => { if (e.target.value) loadProject(e.target.value); });
+document.getElementById('meBtn').addEventListener('click', () => askName());
+document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.t; S.draft = null; render(); window.scrollTo(0,0); }));
+
+function askName(){
+  let typed = '';
+  const members = (S.init && S.init.members) || [];
+  const choose = async (name) => {
+    name = String(name || '').trim();
+    if (!name) { toast('名前を選ぶか、入れてください'); return; }
+    if (!members.includes(name)) {
+      busy('名前を登録中…');
+      try { S.init.members = await run('api_saveMembers', members.concat([name])); } catch(e){ toast(errMsg(e)); }
+      busy(false);
+    }
+    S.me = name; store.set('kp_me', name); renderHeader(); closeModal(); toast(name + ' さんで使います');
+  };
+  openModal(
+    h('h3', { style:'margin:0 0 6px' }, 'あなたの名前を選んでください'),
+    h('div', { class:'muted' }, '撮影者としてデータに残します（写真帳には印刷しません）。このスマホが覚えるので、次からは選ばなくて大丈夫です。'),
+    h('div', { class:'chips', style:'margin:14px 0' }, members.map(m => h('button', { class:'chip' + (m === S.me ? ' on' : ''), onclick:() => choose(m) }, m))),
+    h('div', { class:'lbl' }, '一覧にないとき'),
+    h('div', { class:'row' }, h('input', { type:'text', placeholder:'山田', oninput:e => typed = e.target.value }), h('button', { class:'btn main', onclick:() => choose(typed) }, '決定')),
+    S.me ? h('div', { style:'margin-top:14px' }, h('button', { class:'btn big', onclick:closeModal }, '閉じる')) : null
+  );
+}
+
+/* ---------- 画面切りかえ ---------- */
+function render(){
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  const m = document.getElementById('main');
+  if (S.tab === 'set') { m.replaceChildren(S.draft ? viewEditor() : viewSettings()); return; }
+  if (!S.data) {
+    m.replaceChildren(h('div', { class:'card' }, h('div', null, '物件がまだありません。'),
+      h('button', { class:'btn main big', style:'margin-top:12px', onclick:() => { S.tab = 'set'; newProject(); } }, '＋ 物件を登録する')));
+    return;
+  }
+  const v = { shoot:viewShoot, list:viewList, check:viewCheck, book:viewBook }[S.tab];
+  m.replaceChildren(v());
+}
+
+/* ---------- 撮影 ---------- */
+function selectItem(key){
+  const it = itemOf(key);
+  S.shoot.itemKey = key; S.shoot.naiyou = []; S.shoot.mode = '';
+}
+function viewShoot(){
+  const sh = S.shoot, it = itemOf(sh.itemKey), list = items();
+  if (!list.length) return h('div', { class:'card' }, 'この物件には使う工程がありません。設定で工程にチェックを入れてください。');
+  const prevUrls = sh.files.map(f => URL.createObjectURL(f));
+  const fileInput = h('input', { type:'file', accept:'image/*', multiple:true, style:'display:none', onchange:e => {
+    sh.files = sh.files.concat([...e.target.files]); render(); } });
+
+  return h('div', null,
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '工程'),
+      h('select', { onchange:e => { selectItem(e.target.value); render(); } },
+        list.map((x, i) => { const s = status(x); return h('option', { value:x.key, selected:x.key === sh.itemKey }, (s.done ? '✓ ' : '') + (i+1) + '. ' + x.name); })),
+      it && (it.note || it.mode) ? h('div', { class:'hint' },
+        it.note ? h('div', null, '☑ チェック：', it.note) : null,
+        it.mode ? h('div', null, '📷 撮り方：', it.mode) : null) : null,
+
+      h('div', { class:'lbl' }, '部位'),
+      h('div', { class:'row' },
+        h('button', { class:'chip' + (sh.buiNone ? ' on' : ''), style:'flex:0 0 auto', onclick:() => { sh.buiNone = !sh.buiNone; render(); } }, 'なし'),
+        h('input', { type:'text', list:'buiList', placeholder:'2節 柱 X1-Y2', value: sh.buiNone ? '' : sh.bui, disabled: sh.buiNone,
+          oninput:e => sh.bui = e.target.value })),
+      h('datalist', { id:'buiList' }, usedBui().map(b => h('option', { value:b }))),
+      sh.buiNone ? h('div', { class:'muted', style:'margin-top:4px' }, '「なし」のときは写真帳に部位の行が出ません') : null,
+
+      h('div', { class:'lbl' }, '内容（いくつでも選べます）'),
+      it && it.contents.length ? h('div', { class:'chips' }, it.contents.map(c => h('button', { class:'chip' + (sh.naiyou.includes(c) ? ' on' : ''),
+        onclick:() => { sh.naiyou = sh.naiyou.includes(c) ? sh.naiyou.filter(x => x !== c) : sh.naiyou.concat([c]); render(); } }, c)))
+        : h('div', { class:'muted' }, 'この工程には選択肢がありません'),
+      addOptionRow(it),
+
+      h('div', { class:'lbl' }, '撮影日'),
+      h('input', { type:'date', value:sh.date, onchange:e => sh.date = e.target.value }),
+      h('div', { class:'lbl' }, '備考'),
+      h('input', { type:'text', value:sh.bikou, placeholder:'自由に書けます', oninput:e => sh.bikou = e.target.value })
+    ),
+    h('div', { class:'card' },
+      fileInput,
+      h('button', { class:'btn big', onclick:() => fileInput.click() }, '📷 写真を撮る・選ぶ'),
+      sh.files.length ? h('div', { class:'previews' }, prevUrls.map((u, i) => h('div', null, h('img', { src:u, alt:'' }),
+        h('button', { 'aria-label':'外す', onclick:() => { sh.files.splice(i, 1); render(); } }, '×')))) : null,
+      h('button', { class:'btn main big', style:'margin-top:12px', onclick:upload }, sh.files.length ? sh.files.length + '枚を登録する' : '登録する')
+    ),
+    S.init.notes.length ? h('div', { class:'card' }, h('div', { class:'lbl' }, '注意'),
+      h('ol', { class:'notes' }, S.init.notes.map(n => h('li', null, n)))) : null
+  );
+}
+function addOptionRow(it){
+  if (!it) return null;
+  let v = '';
+  return h('div', { class:'row', style:'margin-top:8px' },
+    h('input', { type:'text', placeholder:'選択肢を追加（例：ルート=7mm）', oninput:e => v = e.target.value }),
+    h('button', { class:'btn sm', onclick: async () => {
+      if (!v.trim()) return;
+      busy('追加中…');
+      try { it.contents = await run('api_addContentOption', S.pid, it.key, v.trim()); if (!S.shoot.naiyou.includes(v.trim())) S.shoot.naiyou.push(v.trim()); }
+      catch(e){ toast(errMsg(e)); }
+      busy(false); render();
+    } }, '追加'));
+}
+async function upload(){
+  const sh = S.shoot, it = itemOf(sh.itemKey);
+  if (!S.me) { askName(); return; }
+  if (!it) { toast('工程を選んでください'); return; }
+  if (!sh.files.length) { toast('写真を選んでください'); return; }
+  if (!sh.buiNone && !sh.bui.trim()) { toast('部位を入れるか「なし」を選んでください'); return; }
+  const meta = { projectId:S.pid, itemKey:it.key, mode:sh.mode, bui: sh.buiNone ? 'なし' : sh.bui.trim(),
+    naiyou: sh.naiyou.join('　'), date: sh.date || today(), bikou: sh.bikou.trim(), user: S.me };
+  const files = sh.files.slice(); let ok = 0;
+  for (let i = 0; i < files.length; i++){
+    busy((i+1) + ' / ' + files.length + ' 枚目を送信中…');
+    try { const d = await compress(files[i]); const ph = await run('api_upload', meta, d); S.data.photos.push(ph); ok++; }
+    catch(e){ busy(false); toast((i+1) + '枚目：' + errMsg(e)); sh.files = files.slice(i); render(); return; }
+  }
+  busy(false);
+  sh.files = []; sh.bikou = '';
+  toast(ok + '枚登録しました。一覧で★を付けてください');
+  render();
+}
+
+/* ---------- 一覧 ---------- */
+function viewList(){
+  const order = {}; proj().items.forEach((x, i) => order[x.key] = i);
+  let ps = S.data.photos.filter(p => order[p.itemKey] !== undefined);
+  if (S.listItem) ps = ps.filter(p => p.itemKey === S.listItem);
+  if (S.listStarOnly) ps = ps.filter(p => p.star);
+  ps.sort((a, b) => (order[a.itemKey] - order[b.itemKey]) || a.bui.localeCompare(b.bui, 'ja') || a.ts.localeCompare(b.ts));
+  const groups = [];
+  ps.forEach(p => { const k = p.itemKey + '|' + p.bui; let g = groups[groups.length-1];
+    if (!g || g.k !== k) { g = { k, p, list: [] }; groups.push(g); } g.list.push(p); });
+
+  return h('div', null,
+    h('div', { class:'card' },
+      h('select', { onchange:e => { S.listItem = e.target.value; render(); } },
+        h('option', { value:'' }, 'すべての工程'),
+        items().map((x, i) => h('option', { value:x.key, selected:x.key === S.listItem }, (i+1) + '. ' + x.name))),
+      h('label', { class:'check-line' }, h('input', { type:'checkbox', checked:S.listStarOnly, onchange:e => { S.listStarOnly = e.target.checked; render(); } }), '★を付けた写真だけ見る'),
+      h('div', { class:'muted' }, '提出に使う写真の ☆ を押して ★ にしてください。写真を押すと、くわしく見たり直したりできます。')),
+    !groups.length ? h('div', { class:'card muted' }, '写真がありません') :
+    groups.map(g => {
+      const stars = g.list.filter(p => p.star).length;
+      return h('div', { class:'grp' },
+        h('h3', null, h('div', null, g.p.itemName, g.p.bui && g.p.bui !== 'なし' ? ' ／ ' + g.p.bui : ''),
+          h('span', null, '★' + stars + ' ／ ' + g.list.length + '枚')),
+        h('div', { class:'grid' }, g.list.map(p => h('div', { class:'ph' + (p.star ? ' star' : '') },
+          (() => { const im = thumb(p, 400); im.addEventListener('click', () => openDetail(p)); return im; })(),
+          h('button', { class:'st', 'aria-label':'提出に使う', onclick:() => toggleStar(p) }, p.star ? '★' : '☆')))));
+    })
+  );
+}
+async function toggleStar(p){
+  p.star = !p.star; render();
+  try { await run('api_updatePhoto', p.id, { star: p.star }); }
+  catch(e){ p.star = !p.star; render(); toast(errMsg(e)); }
+}
+function openDetail(p){
+  const f = { itemKey:p.itemKey, bui: p.bui === 'なし' ? '' : p.bui, buiNone: !p.bui || p.bui === 'なし', naiyou:p.naiyou, date:p.date, bikou:p.bikou };
+  const draw = () => {
+    const it = itemOf(f.itemKey);
+    openModal(
+      thumbBig(p),
+      h('div', { class:'muted', style:'margin:8px 0' }, '撮影者：', p.user || '—', '　登録：', p.ts),
+      h('div', { class:'lbl' }, '工程'),
+      h('select', { onchange:e => { f.itemKey = e.target.value; draw(); } },
+        items().map((x, i) => h('option', { value:x.key, selected:x.key === f.itemKey }, (i+1) + '. ' + x.name))),
+      h('div', { class:'lbl' }, '部位'),
+      h('div', { class:'row' },
+        h('button', { class:'chip' + (f.buiNone ? ' on' : ''), style:'flex:0 0 auto', onclick:() => { f.buiNone = !f.buiNone; draw(); } }, 'なし'),
+        h('input', { type:'text', list:'buiList2', value:f.buiNone ? '' : f.bui, disabled:f.buiNone, oninput:e => f.bui = e.target.value })),
+      h('datalist', { id:'buiList2' }, usedBui().map(b => h('option', { value:b }))),
+      h('div', { class:'lbl' }, '内容'),
+      h('input', { type:'text', value:f.naiyou, oninput:e => f.naiyou = e.target.value }),
+      it && it.contents.length ? h('div', { class:'chips', style:'margin-top:6px' }, it.contents.map(c => h('button', { class:'chip', style:'padding:5px 10px;font-size:13px',
+        onclick:() => { f.naiyou = f.naiyou.split('　').includes(c) ? f.naiyou.split('　').filter(x => x !== c).join('　') : (f.naiyou ? f.naiyou + '　' + c : c); draw(); } }, c))) : null,
+      h('div', { class:'lbl' }, '撮影日'),
+      h('input', { type:'date', value:f.date, onchange:e => f.date = e.target.value }),
+      h('div', { class:'lbl' }, '備考'),
+      h('input', { type:'text', value:f.bikou, oninput:e => f.bikou = e.target.value }),
+      h('div', { style:'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px' },
+        h('button', { class:'btn', onclick:() => { closeModal(); toggleStar(p); } }, p.star ? '★を外す' : '★を付ける'),
+        h('button', { class:'btn main', onclick:save }, '保存'),
+        h('button', { class:'btn danger', onclick:del }, 'ゴミ箱へ'),
+        h('button', { class:'btn', onclick:closeModal }, '閉じる'))
+    );
+  };
+  const save = async () => {
+    if (!f.buiNone && !f.bui.trim()) { toast('部位を入れるか「なし」を選んでください'); return; }
+    busy('保存中…');
+    try {
+      const r = await run('api_updatePhoto', p.id, { itemKey:f.itemKey, bui: f.buiNone ? 'なし' : f.bui.trim(), naiyou:f.naiyou, date:f.date, bikou:f.bikou });
+      Object.assign(p, r); closeModal(); toast('保存しました');
+    } catch(e){ toast(errMsg(e)); }
+    busy(false); render();
+  };
+  const del = async () => {
+    if (!confirm('この写真をゴミ箱に入れますか？（Googleドライブのゴミ箱から30日間は戻せます）')) return;
+    busy('削除中…');
+    try { await run('api_updatePhoto', p.id, { del:true }); S.data.photos = S.data.photos.filter(x => x !== p); closeModal(); toast('ゴミ箱に入れました'); }
+    catch(e){ toast(errMsg(e)); }
+    busy(false); render();
+  };
+  draw();
+}
+function thumbBig(p){ const im = thumb(p, 1200); im.className = 'big'; return im; }
+
+/* ---------- チェック表 ---------- */
+function viewCheck(){
+  const list = items(); const sts = list.map(status);
+  const done = sts.filter(s => s.done).length;
+  return h('div', null,
+    h('div', { class:'sum' },
+      h('div', null, h('b', null, done + ' / ' + list.length), h('span', null, 'レ（そろった工程）')),
+      h('div', null, h('b', null, sts.filter(s => !s.done && s.total).length), h('span', null, '途中')),
+      h('div', null, h('b', null, sts.filter(s => !s.total).length), h('span', null, 'まだ'))),
+    h('div', { class:'card', style:'padding:4px 10px' },
+      list.map((it, i) => { const s = sts[i];
+        const cls = s.done ? 'ok' : s.total ? 'part' : 'none';
+        const detail = ['★' + s.stars, '全' + s.total + '枚'];
+        const warn = (!s.done && s.total) ? '★がまだ' : '';
+        return h('div', { class:'chk', onclick:() => { selectItem(it.key); S.tab = 'shoot'; render(); window.scrollTo(0,0); } },
+          h('div', { class:'mark ' + cls }, s.done ? 'レ' : s.total ? '途中' : '—'),
+          h('div', { class:'nm' }, h('div', null, (i+1) + '. ' + it.name),
+            h('small', null, detail.join('　'), warn ? h('b', { style:'color:var(--warn);margin-left:6px' }, warn) : null),
+            it.note ? h('small', { style:'display:block' }, '☑ ' + it.note) : null,
+            it.mode ? h('small', { style:'display:block' }, '📷 ' + it.mode) : null),
+          h('div', { class:'muted' }, '›'));
+      })),
+    h('div', { class:'muted' }, '★を付けた写真がそろうと「レ」になります。工程を押すと、その工程の撮影画面に移ります。')
+  );
+}
+
+/* ---------- 写真帳 ---------- */
+function viewBook(){
+  const p = proj(), f = p.fields;
+  const en = {}; items().forEach(x => en[x.key] = 1);
+  const stars = S.data.photos.filter(x => x.star && en[x.itemKey]).length;
+  const unstar = S.data.photos.filter(x => !x.star).length;
+  const opt = viewBook.opt || (viewBook.opt = { from:'', to:'' });
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kaisha','写真会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考']];
+  return h('div', null,
+    h('div', { class:'card' },
+      h('div', { style:'font-size:15px' }, '★を付けた写真：', h('b', null, stars + '枚'), '（' + Math.ceil(stars / 3) + 'ページ）'),
+      h('div', { class:'muted', style:'margin-top:4px' }, 'A4縦・1ページ3枚。チェック表の順番 → 部位 → 撮影日の順に並びます。'),
+      h('div', { class:'lbl' }, '撮影日でしぼる（空欄なら全部）'),
+      h('div', { class:'row' },
+        h('input', { type:'date', value:opt.from, onchange:e => opt.from = e.target.value }), h('span', null, '〜'),
+        h('input', { type:'date', value:opt.to, onchange:e => opt.to = e.target.value }))
+    ),
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '説明欄に入れるもの（この物件の設定）'),
+      h('div', { class:'muted' }, '工程名はいつも入ります。撮影者は入りません。'),
+      fieldDefs.map(([k, label]) => h('label', { class:'check-line' },
+        h('input', { type:'checkbox', checked: f[k] !== false, onchange: async e => {
+          f[k] = e.target.checked;
+          try { await run('api_saveFields', S.pid, f); } catch(err){ toast(errMsg(err)); }
+        } }), label))
+    ),
+    h('button', { class:'btn main big', onclick:makeBook }, '📄 写真帳を作る'),
+    S.bookResult ? h('div', { class:'card', style:'margin-top:12px' },
+      h('div', null, 'できました：', S.bookResult.count + '枚・' + S.bookResult.pages + 'ページ'),
+      h('a', { class:'link', href:S.bookResult.pdfUrl, target:'_blank', rel:'noopener' }, 'PDFを開く'),
+      h('a', { class:'link', href:S.bookResult.docUrl, target:'_blank', rel:'noopener', style:'background:#f0f1f3;color:var(--text)' }, '文字を直す（Googleドキュメント）'),
+      h('div', { class:'muted', style:'margin-top:8px' }, 'ドキュメントで直したあとは、ドキュメントの「ファイル → ダウンロード → PDF」で保存し直してください。')) : null,
+    h('div', { class:'card', style:'margin-top:12px' },
+      h('div', { class:'lbl' }, '容量の節約'),
+      h('div', { class:'muted', style:'margin-bottom:10px' }, '★を付けていない写真（撮影ミスなど）を、この物件の分だけまとめてGoogleドライブのゴミ箱に入れます。ゴミ箱から30日間は戻せます。写真帳ができてから使ってください。'),
+      h('button', { class:'btn danger big', onclick:purge }, '★なしの写真 ' + unstar + '枚をまとめて消す'))
+  );
+}
+async function purge(){
+  const n = S.data.photos.filter(x => !x.star).length;
+  if (!n) { toast('★なしの写真はありません'); return; }
+  if (!confirm('★を付けていない写真 ' + n + '枚をゴミ箱に入れます。よろしいですか？')) return;
+  busy('消しています…');
+  try { const c = await run('api_purgeUnstarred', S.pid); S.data.photos = S.data.photos.filter(x => x.star); toast(c + '枚をゴミ箱に入れました'); }
+  catch(e){ toast(errMsg(e)); }
+  busy(false); render();
+}
+async function makeBook(){
+  busy('写真帳を作成中…（枚数が多いと1〜2分かかります）');
+  try { S.bookResult = await run('api_makeBook', S.pid, viewBook.opt || {}); toast('写真帳ができました'); }
+  catch(e){ toast(errMsg(e)); }
+  busy(false); render();
+}
+
+/* ---------- 設定 ---------- */
+function viewSettings(){
+  const ps = S.init.projects; let newName = '';
+  const members = S.init.members.slice();
+  return h('div', null,
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '自分の名前'),
+      h('div', { class:'row' }, h('div', { style:'flex:1' }, S.me || '未設定'), h('button', { class:'btn sm', onclick:askName }, '変える'))),
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '物件'),
+      ps.map(p => h('div', { class:'row', style:'padding:8px 0;border-bottom:1px solid var(--line)' },
+        h('div', { style:'flex:1' }, p.name, p.status === '完了' ? h('span', { class:'muted' }, '（完了）') : null),
+        h('button', { class:'btn sm', onclick:() => editProject(p.id) }, '編集'))),
+      h('button', { class:'btn main big', style:'margin-top:12px', onclick:newProject }, '＋ 新しい物件')),
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, 'メンバー（撮影者の名前）'),
+      h('div', { class:'chips' }, members.map(m => h('span', { class:'chip' }, m, ' ',
+        h('button', { style:'border:0;background:none;color:var(--danger);font-size:15px', 'aria-label':'消す', onclick: async () => {
+          if (!confirm(m + ' さんを一覧から消しますか？（撮った写真は消えません）')) return;
+          try { S.init.members = await run('api_saveMembers', members.filter(x => x !== m)); } catch(e){ toast(errMsg(e)); } render();
+        } }, '×')))),
+      h('div', { class:'row', style:'margin-top:10px' },
+        h('input', { type:'text', placeholder:'名前を追加', oninput:e => newName = e.target.value }),
+        h('button', { class:'btn', onclick: async () => {
+          if (!newName.trim()) return;
+          try { S.init.members = await run('api_saveMembers', members.concat([newName.trim()])); } catch(e){ toast(errMsg(e)); } render();
+        } }, '追加')))
+  );
+}
+async function newProject(){
+  busy('準備中…');
+  try { S.draft = await run('api_newProjectDraft'); } catch(e){ toast(errMsg(e)); }
+  busy(false); render();
+}
+async function editProject(id){
+  busy('読み込み中…');
+  try { const d = await run('api_project', id); S.draft = JSON.parse(JSON.stringify(d.project)); } catch(e){ toast(errMsg(e)); }
+  busy(false); render();
+}
+function viewEditor(){
+  const d = S.draft;
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kaisha','写真会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考']];
+  const move = (i, k) => { const j = i + k; if (j < 0 || j >= d.items.length) return; [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; d._open = d.items[j].key; render(); };
+  return h('div', null,
+    h('div', { class:'card' },
+      h('h3', { style:'margin:0 0 8px' }, d.id ? '物件を編集' : '新しい物件'),
+      h('div', { class:'lbl' }, '工事名'),
+      h('input', { type:'text', value:d.name, placeholder:'三河岡崎寺務所　新築工事', oninput:e => d.name = e.target.value }),
+      h('div', { class:'lbl' }, '写真会社名'),
+      h('input', { type:'text', value:d.company, oninput:e => d.company = e.target.value }),
+      h('div', { class:'lbl' }, '状態'),
+      h('select', { onchange:e => d.status = e.target.value }, ['進行中','完了'].map(s => h('option', { value:s, selected:d.status === s }, s)))),
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '工程（この物件で使うものにチェック）'),
+      h('div', { class:'muted', style:'margin-bottom:8px' }, '使わない工程はチェックを外すと、撮影・チェック表・写真帳に出なくなります。押すと中身を直せます。'),
+      h('div', { class:'row', style:'margin-bottom:8px' },
+        h('button', { class:'btn sm', onclick:() => { d.items.forEach(x => x.enabled = true); render(); } }, '全部チェック'),
+        h('button', { class:'btn sm', onclick:() => { d.items.forEach(x => x.enabled = false); render(); } }, '全部はずす')),
+      d.items.map((it, i) => h('details', { class:'it' + (it.enabled === false ? ' off' : ''), open: d._open === it.key, ontoggle:e => { if (e.target.open) d._open = it.key; } },
+        h('summary', null,
+          h('input', { type:'checkbox', checked: it.enabled !== false, onclick:e => e.stopPropagation(), onchange:e => { it.enabled = e.target.checked; render(); } }),
+          h('span', { class:'n', style:'flex:1' }, (i+1) + '. ' + (it.name || '（名前なし）')),
+          h('span', { class:'muted' }, '▼')),
+        h('div', { class:'body' },
+          h('div', { class:'lbl' }, '工程名'),
+          h('input', { type:'text', value:it.name, oninput:e => it.name = e.target.value }),
+          h('div', { class:'lbl' }, '内容の選択肢（1行に1つ）'),
+          h('textarea', { oninput:e => it.contents = e.target.value.split('\n').map(s => s.trim()).filter(Boolean) }, it.contents.join('\n')),
+          h('div', { class:'lbl' }, '注意（チェック用・印刷しません）'),
+          h('input', { type:'text', value:it.note, oninput:e => it.note = e.target.value }),
+          h('div', { class:'lbl' }, '撮り方（撮影画面に注意として出ます）'),
+          h('select', { onchange:e => it.mode = e.target.value }, ['全体・アップ','全体','アップ',''].map(m => h('option', { value:m, selected:(it.mode || '') === m }, m || '指定なし'))),
+          h('div', { class:'row', style:'margin-top:10px' },
+            h('button', { class:'btn sm', onclick:() => move(i, -1) }, '↑ 上へ'),
+            h('button', { class:'btn sm', onclick:() => move(i, 1) }, '↓ 下へ'),
+            h('div', { style:'flex:1' }),
+            h('button', { class:'btn sm danger', onclick:() => { if (confirm('「' + it.name + '」を消しますか？（使わないだけなら、チェックを外すほうが安全です）')) { d.items.splice(i, 1); render(); } } }, '消す'))))),
+      h('button', { class:'btn', style:'margin-top:8px', onclick:() => { const k = 'k' + Math.random().toString(36).slice(2, 10); d.items.push({ key:k, name:'', contents:[], note:'', mode:'全体', enabled:true }); d._open = k; render(); } }, '＋ 工程を追加')),
+    h('div', { class:'card' },
+      h('div', { class:'lbl' }, '写真帳の説明欄に入れるもの'),
+      h('div', { class:'muted' }, '工程名はいつも入ります。'),
+      fieldDefs.map(([k, label]) => h('label', { class:'check-line' }, h('input', { type:'checkbox', checked: d.fields[k] !== false, onchange:e => d.fields[k] = e.target.checked }), label))),
+    h('div', { style:'display:grid;grid-template-columns:1fr 2fr;gap:8px' },
+      h('button', { class:'btn big', onclick:() => { S.draft = null; render(); } }, 'やめる'),
+      h('button', { class:'btn main big', onclick:saveProject }, '保存')),
+    d.id ? h('div', { class:'card', style:'margin-top:24px' },
+      h('div', { class:'lbl' }, 'この物件を削除'),
+      h('div', { class:'muted', style:'margin-bottom:10px' }, '写真と写真帳のフォルダはGoogleドライブのゴミ箱に入ります（30日間は戻せます）。終わっただけなら、状態を「完了」にするほうが安全です。'),
+      h('button', { class:'btn danger big', onclick:deleteProject }, '🗑 この物件を削除する')) : null
+  );
+}
+async function deleteProject(){
+  const d = S.draft;
+  if (!confirm('「' + d.name + '」を削除しますか？\n写真もすべてゴミ箱に入ります。')) return;
+  if (!confirm('本当に削除しますか？（もう一度確認です）')) return;
+  busy('削除しています…');
+  try {
+    await run('api_deleteProject', d.id);
+    S.init = await run('api_init');
+    S.draft = null;
+    if (S.pid === d.id) { S.pid = ''; S.data = null; store.set('kp_prj', ''); }
+    busy(false); renderHeader(); toast('削除しました');
+    const next = S.init.projects.find(p => p.status !== '完了') || S.init.projects[0];
+    if (!S.pid && next) { await loadProject(next.id); S.tab = 'set'; }
+    render();
+  } catch(e){ busy(false); toast(errMsg(e)); }
+}
+async function saveProject(){
+  const d = S.draft;
+  if (!d.name || !d.name.trim()) { toast('工事名を入れてください'); return; }
+  busy('保存中…');
+  try {
+    const save = Object.assign({}, d); delete save._open;
+    const id = await run('api_saveProject', save);
+    S.init = await run('api_init');
+    S.draft = null; busy(false);
+    toast('保存しました');
+    S.tab = 'shoot';
+    await loadProject(id);
+  } catch(e){ busy(false); toast(errMsg(e)); }
+}
+
+boot();
+</script>
+</body>
+</html>
