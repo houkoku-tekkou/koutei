@@ -469,11 +469,11 @@ function viewBook(){
   const stars = S.data.photos.filter(x => x.star && en[x.itemKey]).length;
   const unstar = S.data.photos.filter(x => !x.star).length;
   const opt = viewBook.opt || (viewBook.opt = { from:'', to:'' });
-  const fieldDefs = [['koujimei','工事名（ページの上）'],['kaisha','写真会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考']];
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位（「なし」の写真は行が消えます）'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）']];
   return h('div', null,
     h('div', { class:'card' },
       h('div', { style:'font-size:15px' }, '★を付けた写真：', h('b', null, stars + '枚'), '（' + Math.ceil(stars / 3) + 'ページ）'),
-      h('div', { class:'muted', style:'margin-top:4px' }, 'A4縦・1ページ3枚。チェック表の順番 → 部位 → 撮影日の順に並びます。'),
+      h('div', { class:'muted', style:'margin-top:4px' }, 'A4縦・1ページ3枚。チェック表の順番 → 部位 → 撮影日の順に並びます。縦で撮った写真は、写真帳では自動で横向きになります。'),
       h('div', { class:'lbl' }, '撮影日でしぼる（空欄なら全部）'),
       h('div', { class:'row' },
         h('input', { type:'date', value:opt.from, onchange:e => opt.from = e.target.value }), h('span', null, '〜'),
@@ -491,9 +491,12 @@ function viewBook(){
     h('button', { class:'btn main big', onclick:makeBook }, '📄 写真帳を作る'),
     S.bookResult ? h('div', { class:'card', style:'margin-top:12px' },
       h('div', null, 'できました：', S.bookResult.count + '枚・' + S.bookResult.pages + 'ページ'),
-      h('a', { class:'link', href:S.bookResult.pdfUrl, target:'_blank', rel:'noopener' }, 'PDFを開く'),
+      h('a', { class:'link', href:S.bookResult.pdfDl, download:'', target:'_blank', rel:'noopener' }, '⬇ PDFをダウンロード'),
+      S.bookResult.xlsxDl ? h('a', { class:'link', href:S.bookResult.xlsxDl, download:'', target:'_blank', rel:'noopener', style:'background:#e5f3e8;color:var(--ok)' }, '⬇ エクセルをダウンロード')
+        : h('div', { class:'muted', style:'margin-top:8px' }, 'エクセルは作れませんでした：', S.bookResult.xlsxError || ''),
+      h('a', { class:'link', href:S.bookResult.pdfUrl, target:'_blank', rel:'noopener', style:'background:#f0f1f3;color:var(--text)' }, 'PDFを開いて見る'),
       h('a', { class:'link', href:S.bookResult.docUrl, target:'_blank', rel:'noopener', style:'background:#f0f1f3;color:var(--text)' }, '文字を直す（Googleドキュメント）'),
-      h('div', { class:'muted', style:'margin-top:8px' }, 'ドキュメントで直したあとは、ドキュメントの「ファイル → ダウンロード → PDF」で保存し直してください。')) : null,
+      h('div', { class:'muted', style:'margin-top:8px' }, 'ダウンロードしたファイルは、パソコンなら「ダウンロード」フォルダに入ります。PDFとエクセルはGoogleドライブの物件フォルダ →「写真帳」にも残ります。ドキュメントで直したあとは、ドキュメントの「ファイル → ダウンロード → PDF」で保存し直してください。')) : null,
     h('div', { class:'card', style:'margin-top:12px' },
       h('div', { class:'lbl' }, '容量の節約'),
       h('div', { class:'muted', style:'margin-bottom:10px' }, '★を付けていない写真（撮影ミスなど）を、この物件の分だけまとめてGoogleドライブのゴミ箱に入れます。ゴミ箱から30日間は戻せます。写真帳ができてから使ってください。'),
@@ -509,8 +512,36 @@ async function purge(){
   catch(e){ toast(errMsg(e)); }
   busy(false); render();
 }
+// 縦写真を横向きにした写真帳用の画像を用意する（まだのものだけ）
+function rotateIfPortrait(dataUrl){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, hh = img.naturalHeight;
+      if (hh <= w) { res(null); return; }
+      const c = document.createElement('canvas'); c.width = hh; c.height = w;
+      const ctx = c.getContext('2d');
+      ctx.translate(0, w); ctx.rotate(-Math.PI / 2); ctx.drawImage(img, 0, 0);
+      res(c.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = () => rej(new Error('写真を読み込めませんでした'));
+    img.src = dataUrl;
+  });
+}
+async function preparePrints(){
+  const en = {}; items().forEach(x => en[x.key] = 1);
+  const list = S.data.photos.filter(p => p.star && en[p.itemKey] && !p.printId);
+  for (let i = 0; i < list.length; i++){
+    busy('写真の向きをそろえています… ' + (i+1) + ' / ' + list.length);
+    const p = list[i];
+    const d = await run('api_image', p.fileId);
+    const r = await rotateIfPortrait(d);
+    p.printId = await run('api_setPrint', p.id, r || 'L');
+  }
+}
 async function makeBook(){
-  busy('写真帳を作成中…（枚数が多いと1〜2分かかります）');
+  try { await preparePrints(); } catch(e){ busy(false); toast(errMsg(e)); return; }
+  busy('写真帳（PDF・エクセル）を作成中…（枚数が多いと1〜3分かかります）');
   try { S.bookResult = await run('api_makeBook', S.pid, viewBook.opt || {}); toast('写真帳ができました'); }
   catch(e){ toast(errMsg(e)); }
   busy(false); render();
@@ -557,14 +588,16 @@ async function editProject(id){
 }
 function viewEditor(){
   const d = S.draft;
-  const fieldDefs = [['koujimei','工事名（ページの上）'],['kaisha','写真会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考']];
+  const fieldDefs = [['koujimei','工事名（ページの上）'],['kousyu','工種（ページの上）'],['kaisha','会社名（ページの上）'],['bui','部位'],['naiyou','内容'],['date','撮影日'],['bikou','備考（書き込み用の点線）']];
   const move = (i, k) => { const j = i + k; if (j < 0 || j >= d.items.length) return; [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; d._open = d.items[j].key; render(); };
   return h('div', null,
     h('div', { class:'card' },
       h('h3', { style:'margin:0 0 8px' }, d.id ? '物件を編集' : '新しい物件'),
       h('div', { class:'lbl' }, '工事名'),
       h('input', { type:'text', value:d.name, placeholder:'三河岡崎寺務所　新築工事', oninput:e => d.name = e.target.value }),
-      h('div', { class:'lbl' }, '写真会社名'),
+      h('div', { class:'lbl' }, '工種'),
+      h('input', { type:'text', value:d.kousyu || '', placeholder:'鉄骨工事', oninput:e => d.kousyu = e.target.value }),
+      h('div', { class:'lbl' }, '会社名'),
       h('input', { type:'text', value:d.company, oninput:e => d.company = e.target.value }),
       h('div', { class:'lbl' }, '状態'),
       h('select', { onchange:e => d.status = e.target.value }, ['進行中','完了'].map(s => h('option', { value:s, selected:d.status === s }, s)))),
