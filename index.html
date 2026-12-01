@@ -122,6 +122,7 @@ const S = {
 };
 
 function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const APP_VER = '2026-12-01b';   // 直すたびに変える（開いたスマホが自動で新しい版に切り替わる）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyw7uz4FfpfJA-9q88x9G4X3gzkpHmrr4RoAH-40rlvNbp7oBuPZ1OsPUrXONqtkd6cJA/exec';
 async function run(fn, ...args){
   let r;
@@ -875,7 +876,23 @@ async function saveProject(){
   } catch(e){ busy(false); toast(errMsg(e)); }
 }
 
+// 新しい版が出ていたら自動で切り替える（開いたとき・アプリに戻ったとき。送信中や入力途中は待つ）
+let verChecked = 0;
+async function checkVersion(){
+  if (Date.now() - verChecked < 60000) return;
+  verChecked = Date.now();
+  try {
+    const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache:'no-store' })).text();
+    const m = t.match(/const APP_VER = '([^']+)'/);
+    if (!m || m[1] === APP_VER) return;
+    const working = document.getElementById('busy').classList.contains('show') || document.getElementById('modal').classList.contains('show') || S.shoot.files.length || S.draft;
+    if (working) { verChecked = 0; setTimeout(checkVersion, 30000); return; }
+    location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
 boot();
+setTimeout(checkVersion, 3000);
 </script>
 </body>
 </html>
