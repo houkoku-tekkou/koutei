@@ -85,6 +85,18 @@ details.it.off summary .n{color:#a0a6ad;text-decoration:line-through}
 #modal img.big{width:100%;border-radius:8px;background:#ddd;min-height:180px;object-fit:contain;max-height:55vh}
 #busy{position:fixed;inset:0;z-index:30;background:rgba(255,255,255,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:15px}
 #busy.show{display:flex}
+#cam{position:fixed;inset:0;z-index:35;background:#000;display:none;flex-direction:column}
+#cam.show{display:flex}
+#cam video{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
+#cam .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:#111;color:#fff}
+#cam .shut{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:#e9e9e9;padding:0;flex:0 0 auto}
+#cam .shut:active{background:#bbb}
+#cam .side{flex:1;display:flex;align-items:center;gap:8px;font-size:15px}
+#cam .side.r{justify-content:flex-end}
+#cam .side img{width:52px;height:52px;object-fit:cover;border-radius:6px;border:2px solid #fff}
+#cam .done{background:#1e5fb4;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:bold}
+#cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#cam .msg{position:absolute;top:calc(14px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
 .spin{width:36px;height:36px;border:4px solid var(--accent-bg);border-top-color:var(--accent);border-radius:50%;animation:sp 0.9s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:40;background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none;max-width:90%}
@@ -108,6 +120,8 @@ a.link{display:block;text-align:center;margin-top:8px;padding:12px;border-radius
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 <div id="busy"><div class="spin"></div><div id="busyTxt"></div></div>
 <div id="toast"></div>
+<div id="cam"><video id="camVideo" playsinline muted autoplay></video><div class="flash" id="camFlash"></div><div class="msg" id="camMsg"></div>
+  <div class="bar"><div class="side" id="camLast"></div><button class="shut" id="camShut" aria-label="シャッター"></button><div class="side r"><button class="done" id="camDone">完了</button></div></div></div>
 
 <script>
 /* ---------- 共通 ---------- */
@@ -122,7 +136,7 @@ const S = {
 };
 
 function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-const APP_VER = '2026-12-03a';   // 直すたびに変える（開いたスマホが自動で新しい版に切り替わる）
+const APP_VER = '2026-12-03b';   // 直すたびに変える（開いたスマホが自動で新しい版に切り替わる）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyw7uz4FfpfJA-9q88x9G4X3gzkpHmrr4RoAH-40rlvNbp7oBuPZ1OsPUrXONqtkd6cJA/exec';
 async function run(fn, ...args){
   let r;
@@ -216,6 +230,62 @@ async function addFiles(files){
   if (bad) toast(bad + '枚は読めない形式の写真だったので、追加できませんでした');
   render();
 }
+// アプリの中のカメラ（ブラウザ任せにしないので、Androidでも確実にカメラが開く）
+const CAM = { stream:null, cap:null, n:0, busy:false };
+async function openCamera(fallbackInput){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ fallbackInput.click(); return; }
+  try {
+    CAM.stream = await navigator.mediaDevices.getUserMedia({ audio:false,
+      video:{ facingMode:{ ideal:'environment' }, width:{ ideal:4032 }, height:{ ideal:3024 } } });
+  } catch(e){
+    if (e && e.name === 'NotAllowedError') toast('カメラが許可されていません。ブラウザの設定でカメラを「許可」にしてください');
+    else toast('カメラを起動できませんでした');
+    fallbackInput.click(); return;
+  }
+  const v = document.getElementById('camVideo');
+  v.srcObject = CAM.stream;
+  try { await v.play(); } catch(e){}
+  const track = CAM.stream.getVideoTracks()[0];
+  CAM.cap = (window.ImageCapture && track) ? new ImageCapture(track) : null;
+  CAM.n = 0; CAM.busy = false;
+  document.getElementById('camLast').replaceChildren();
+  document.getElementById('camMsg').textContent = '白い丸を押すと撮れます。続けて何枚でも撮れます';
+  document.getElementById('cam').classList.add('show');
+}
+function closeCamera(){
+  if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
+  CAM.stream = null; CAM.cap = null;
+  document.getElementById('camVideo').srcObject = null;
+  document.getElementById('cam').classList.remove('show');
+  render();
+}
+function grabFrame(){
+  const v = document.getElementById('camVideo');
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+}
+async function shoot(){
+  if (!CAM.stream || CAM.busy) return;
+  CAM.busy = true;
+  const fl = document.getElementById('camFlash'); fl.style.opacity = '0.8'; setTimeout(() => fl.style.opacity = '0', 120);
+  let blob = null;
+  try { if (CAM.cap) blob = await CAM.cap.takePhoto(); } catch(e){ blob = null; }
+  if (!blob || !blob.size) blob = await grabFrame();
+  if (blob && blob.size){
+    const f = new File([blob], 'cam_' + Date.now() + '.jpg', { type:'image/jpeg' });
+    if (await canDecode(f)){
+      S.shoot.files.push(f); CAM.n++;
+      const u = URL.createObjectURL(f);
+      document.getElementById('camLast').replaceChildren(h('img', { src:u, alt:'' }), h('span', null, CAM.n + '枚'));
+      document.getElementById('camMsg').textContent = CAM.n + '枚撮りました。終わったら「完了」を押してください';
+    }
+  }
+  CAM.busy = false;
+}
+document.getElementById('camShut').addEventListener('click', shoot);
+document.getElementById('camDone').addEventListener('click', closeCamera);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && CAM.stream) closeCamera(); });
 function compress(file){
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file);
@@ -356,7 +426,7 @@ function viewShoot(){
     h('div', { class:'card' },
       camInput, pickInput,
       h('div', { style:'display:grid;grid-template-columns:1fr 1fr;gap:8px' },
-        h('button', { class:'btn big', onclick:() => camInput.click() }, '📷 カメラで撮る'),
+        h('button', { class:'btn big', onclick:() => openCamera(camInput) }, '📷 カメラで撮る'),
         h('button', { class:'btn big', onclick:() => pickInput.click() }, '🖼 写真を選ぶ')),
       sh.files.length ? h('div', { class:'previews' }, prevUrls.map((u, i) => h('div', null, h('img', { src:u, alt:'' }),
         h('button', { 'aria-label':'外す', onclick:() => { sh.files.splice(i, 1); render(); } }, '×')))) : null,
@@ -928,7 +998,7 @@ async function checkVersion(){
     const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache:'no-store' })).text();
     const m = t.match(/const APP_VER = '([^']+)'/);
     if (!m || m[1] === APP_VER) return;
-    const working = document.getElementById('busy').classList.contains('show') || document.getElementById('modal').classList.contains('show') || S.shoot.files.length || S.draft;
+    const working = document.getElementById('busy').classList.contains('show') || document.getElementById('modal').classList.contains('show') || S.shoot.files.length || S.draft || CAM.stream;
     if (working) { verChecked = 0; setTimeout(checkVersion, 30000); return; }
     location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
   } catch(e){}
