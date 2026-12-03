@@ -136,7 +136,10 @@ const S = {
 };
 
 function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-const APP_VER = '2026-12-03b';   // 直すたびに変える（開いたスマホが自動で新しい版に切り替わる）
+const APP_VER = '2026-12-03c';   // 直すたびに変える（開いたスマホが自動で新しい版に切り替わる）
+// LINEの中のブラウザではカメラが使えないので、外のブラウザ（Chrome・Safari）で開き直す
+const IN_LINE = /\bLine\//i.test(navigator.userAgent);
+if (IN_LINE && !/openExternalBrowser=1/.test(location.search)) location.replace(location.pathname + '?openExternalBrowser=1');
 const API_URL = 'https://script.google.com/macros/s/AKfycbyw7uz4FfpfJA-9q88x9G4X3gzkpHmrr4RoAH-40rlvNbp7oBuPZ1OsPUrXONqtkd6cJA/exec';
 async function run(fn, ...args){
   let r;
@@ -233,6 +236,13 @@ async function addFiles(files){
 // アプリの中のカメラ（ブラウザ任せにしないので、Androidでも確実にカメラが開く）
 const CAM = { stream:null, cap:null, n:0, busy:false };
 async function openCamera(fallbackInput){
+  if (IN_LINE){
+    openModal(h('div', { style:'font-size:16px;line-height:1.7' },
+      h('b', null, 'LINEの中ではカメラが使えません'), h('br'),
+      '右上の「︙」（iPhoneは右下の「…」）→「ブラウザで開く」を押して、Chrome（iPhoneはSafari）で開き直してください。'),
+      h('button', { class:'btn big', style:'margin-top:14px', onclick:closeModal }, '閉じる'));
+    return;
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ fallbackInput.click(); return; }
   try {
     CAM.stream = await navigator.mediaDevices.getUserMedia({ audio:false,
@@ -679,7 +689,7 @@ async function preparePrints(){
 // ホワイトボードの中身（部位「なし」・空の内容は出さない）
 function boardRows(p){
   const pr = proj();
-  const rows = [['工種', pr.kousyu || ''], ['工程', p.itemName]];
+  const rows = [['工事名', pr.name || ''], ['工種', pr.kousyu || ''], ['工程', p.itemName]];
   if (p.bui && p.bui !== 'なし') rows.push(['部位', p.bui]);
   if (p.naiyou) rows.push(['内容', p.naiyou]);
   rows.push(['撮影日', dotDate(p.date)]);
@@ -687,7 +697,7 @@ function boardRows(p){
 }
 function jpDate(s){ const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? (Number(m[1]) + '年' + Number(m[2]) + '月' + Number(m[3]) + '日') : String(s || ''); }
 function dotDate(s){ const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? (Number(m[1]) + '.' + Number(m[2]) + '.' + Number(m[3])) : String(s || ''); }
-const BOARD_VER = 'v2';
+const BOARD_VER = 'v3';
 async function prepareBoards(en){
   const list = S.data.photos.filter(p => p.star && en[p.itemKey] && p.wb);
   const todo = list.filter(p => p.boardKey !== JSON.stringify([BOARD_VER, p.printId, boardRows(p)]));
